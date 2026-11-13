@@ -4,6 +4,9 @@
 
 #define HOURS_PER_DAY 24 // кол-во часов в сутках
 #define INVENTORY_SIZE 10
+#define MAX_ITEM_NAME_LEN 32
+#define MAX_ITEMS 10
+char item_names[MAX_ITEMS][MAX_ITEM_NAME_LEN];
 
 #define ITEM_EMPTY 0
 #define ITEM_WOOD 1
@@ -32,9 +35,40 @@ int main() {
         ITEM_WATER, ITEM_FOOD, ITEM_HOE, 
         ITEM_SEEDS, ITEM_EMPTY, ITEM_APPLE, ITEM_FLOWER
     };
-    
+    char player_name[32]; 
+    printf("Введите ваше имя: "); 
+    fgets(player_name, sizeof(player_name), stdin); 
+    size_t len = strlen(player_name); 
+    if (len > 0 && player_name[len - 1] == '\n') 
+        player_name[len - 1] = '\0';
+
+     // Функция загрузки каталога названий предметов из файла items.txt
+    void load_item_catalog(); {
+        FILE *file = fopen("items.txt", "r");
+        if (!file) {
+            printf("Ошибка: не удалось открыть файл '%s'.\nИспользуем стандартные названия.\n", items.txt);
+            
+            strcpy(item_names[ITEM_EMPTY], "Пусто");
+            strcpy(item_names[ITEM_WOOD], "Дерево");
+            strcpy(item_names[ITEM_STONE], "Камень");
+            strcpy(item_names[ITEM_SEEDS], "Семена");
+            strcpy(item_names[ITEM_WATER], "Вода");
+            strcpy(item_names[ITEM_FOOD], "Еда");
+            strcpy(item_names[ITEM_TOOL], "Инструмент");
+            strcpy(item_names[ITEM_HOE], "Мотыга");
+            strcpy(item_names[ITEM_APPLE], "Яблоко");
+            strcpy(item_names[ITEM_FLOWER], "Цветок");
+            return; 
+        }
+        int i;
+        while (fscanf(file, "%d %[^\n]", &i, item_names[i]) == 2 && i < MAX_ITEMS) {
+        }
+        fclose(file);
+    }
+
     while (1) {
         printf("\n--- Меню ---\n");
+        printf("Приветствую тебяб %s!\n", player_name);
         printf("[0] Выход\n");
         printf("[1] Посмотреть на часы\n");
         printf("[2] Промотать время (Поработать)\n");
@@ -72,20 +106,8 @@ int main() {
             case 3:
                 printf("\n--- Инвентарь ---\n");
                 for (i = 0; i < INVENTORY_SIZE; i++) {
-                    printf("Слот %d: [%d] ", i, inventory[i]);
-                    switch(inventory[i]) {
-                        case ITEM_EMPTY: printf("(Пусто)\n"); break;
-                        case ITEM_WOOD: printf("(Дерево)\n"); break;
-                        case ITEM_STONE: printf("(Камень)\n"); break;
-                        case ITEM_SEEDS: printf("(Семена)\n"); break;
-                        case ITEM_WATER: printf("(Вода)\n"); break;
-                        case ITEM_FOOD: printf("(Еда)\n"); break;
-                        case ITEM_TOOL: printf("(Инструмент)\n"); break;
-                        case ITEM_HOE: printf("(Мотыга)\n"); break;
-                        case ITEM_APPLE: printf("(Яблоко)\n"); break;
-                        case ITEM_FLOWER: printf("(Цветок)\n"); break;
-                        default: printf("(Неизвестный предмет)\n"); break;
-                    }
+                    // Выводим ID предмета и название из массива item_names[]
+                    printf("Слот %d: [%d] (%s)\n", i, inventory[i], item_names[inventory[i]]);
                 }
                 break;
             case 4:
