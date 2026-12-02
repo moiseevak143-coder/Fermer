@@ -1,6 +1,8 @@
 #define _CRT_SECURE_NO_WARNINGS
 #include <stdio.h>
 #include <windows.h>
+#include <stdbool.h>
+#include <string.h> 
 
 #define HOURS_PER_DAY 24 // кол-во часов в сутках
 #define INVENTORY_SIZE 10
@@ -18,6 +20,36 @@ char item_names[MAX_ITEMS][MAX_ITEM_NAME_LEN];
 #define ITEM_HOE 7
 #define ITEM_APPLE 8
 #define ITEM_FLOWER 9
+
+void find_item_by_name(int inv[]);
+
+// Функция загрузки каталога названий предметов из файла items.txt
+void load_item_catalog() {
+    FILE* file = fopen("items.txt", "r");
+    if (!file) {
+        printf("Ошибка: не удалось открыть файл '%s'.\nИспользуем стандартные названия.\n", "items.txt");
+
+        strcpy(item_names[ITEM_EMPTY], "Empty");
+        strcpy(item_names[ITEM_WOOD], "Wood");
+        strcpy(item_names[ITEM_STONE], "Stone");
+        strcpy(item_names[ITEM_SEEDS], "Seeds");
+        strcpy(item_names[ITEM_WATER], "Water");
+        strcpy(item_names[ITEM_FOOD], "Food");
+        strcpy(item_names[ITEM_TOOL], "Tool");
+        strcpy(item_names[ITEM_HOE], "Hoe");
+        strcpy(item_names[ITEM_APPLE], "Apple");
+        strcpy(item_names[ITEM_FLOWER], "Flower");
+        return;
+    }
+    int i = 0;
+    while (fscanf(file, "%d %[^\n]", &i, item_names[i]) == 2 && i < MAX_ITEMS) {
+    }
+    fclose(file);
+}
+printf("\n--- Каталог загружен ---\n");
+for (int i = 0; i < MAX_ITEMS; i++) {
+    printf("ID %d: [%s]\n", i, item_names[i]);
+}
 
 int main() {
     SetConsoleOutputCP(65001); // для вывода русских букв
@@ -42,33 +74,11 @@ int main() {
     if (len > 0 && player_name[len - 1] == '\n') 
         player_name[len - 1] = '\0';
 
-     // Функция загрузки каталога названий предметов из файла items.txt
-    void load_item_catalog(); {
-        FILE *file = fopen("items.txt", "r");
-        if (!file) {
-            printf("Ошибка: не удалось открыть файл '%s'.\nИспользуем стандартные названия.\n", items.txt);
-            
-            strcpy(item_names[ITEM_EMPTY], "Пусто");
-            strcpy(item_names[ITEM_WOOD], "Дерево");
-            strcpy(item_names[ITEM_STONE], "Камень");
-            strcpy(item_names[ITEM_SEEDS], "Семена");
-            strcpy(item_names[ITEM_WATER], "Вода");
-            strcpy(item_names[ITEM_FOOD], "Еда");
-            strcpy(item_names[ITEM_TOOL], "Инструмент");
-            strcpy(item_names[ITEM_HOE], "Мотыга");
-            strcpy(item_names[ITEM_APPLE], "Яблоко");
-            strcpy(item_names[ITEM_FLOWER], "Цветок");
-            return; 
-        }
-        int i;
-        while (fscanf(file, "%d %[^\n]", &i, item_names[i]) == 2 && i < MAX_ITEMS) {
-        }
-        fclose(file);
-    }
+   load_item_catalog(); // Вызываем загрузку названий!
 
     while (1) {
         printf("\n--- Меню ---\n");
-        printf("Приветствую тебяб %s!\n", player_name);
+        printf("Приветствую тебя %s!\n", player_name);
         printf("[0] Выход\n");
         printf("[1] Посмотреть на часы\n");
         printf("[2] Промотать время (Поработать)\n");
@@ -76,6 +86,7 @@ int main() {
         printf("[4] Положить предмет в слот\n");
         printf("[5] Выбросить предмет\n");
         printf("[6] Очистка от мусора (по ID)\n");
+        printf("[7] Найти предмет по названию\n");
         printf("Выберите пункт меню: ");
         
         while (scanf("%d", &choice) != 1) {
@@ -146,6 +157,11 @@ int main() {
                         cleared_count++;
                     }
                 }
+            break;
+            case 7:
+                find_item_by_name(inventory);
+                break;
+
                 printf("Очищено слотов: %d\n", cleared_count);
                 break;
             default:
@@ -154,4 +170,55 @@ int main() {
         }
     }
     return 0;
+}
+
+// Функция поиска предмета по названию
+void find_item_by_name(int inv[])
+{
+    char input[MAX_ITEM_NAME_LEN]; 
+    int found_id = -1;           
+    printf("Введите название предмета для поиска: ");
+
+    int c; 
+    while ((c = getchar()) != '\n' && c != EOF) {
+        continue;
+    }
+
+    fgets(input, sizeof(input), stdin);
+    size_t len = strlen(input);
+    if (len > 0 && input[len - 1] == '\n')
+        input[len - 1] = '\0';
+
+    for (int i = 0; i < MAX_ITEMS; i++)
+    {
+        if (strcmp(item_names[i], input) == 0)
+        {
+            found_id = i; 
+            break;        
+        }
+    }
+
+    if (found_id != -1)
+    {
+        bool is_in_inventory = false;
+
+        // Проверяем каждый слот инвентаря
+        for (int slot = 0; slot < INVENTORY_SIZE; ++slot)
+        {
+            if (inv[slot] == found_id)
+            {
+                is_in_inventory = true;
+                break;
+            }
+        }
+
+        if (is_in_inventory)
+            printf("Предмет \"%s\" найден в вашем инвентаре!\n", item_names[found_id]);
+        else
+            printf("Предмет \"%s\" существует, но у вас его нет.\n", item_names[found_id]);
+    }
+    else
+    {
+        printf("Предмет с таким названием не найден в каталоге.\n");
+    }
 }
