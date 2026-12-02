@@ -42,7 +42,8 @@ void load_item_catalog() {
         return;
     }
     int i = 0;
-    while (fscanf(file, "%d %[^\n]", &i, item_names[i]) == 2 && i < MAX_ITEMS) {
+    while (id < MAX_ITEMS && fscanf(file, "%31s", item_names[id]) == 1) {
+        id++;
     }
     fclose(file);
 }
@@ -213,7 +214,7 @@ void find_item_by_name(int inv[])
         }
 
         if (is_in_inventory)
-            printf("Предмет \"%s\" найден в вашем инвентаре!\n", item_names[found_id]);
+            printf("Предмет \"%s\" найден в вашем инвентаре!, предмет находится в слоте: %d\n", item_names[found_id], found_id);
         else
             printf("Предмет \"%s\" существует, но у вас его нет.\n", item_names[found_id]);
     }
