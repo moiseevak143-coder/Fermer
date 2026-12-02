@@ -216,7 +216,33 @@ int move_hero(char** map, int height, int width, int* hero_x, int* hero_y, char 
 
     return 1;
 }
+void adventure_mode(void) {
+    int height, width, hero_x, hero_y;
+    char** map = generate_map(&height, &width, &hero_x, &hero_y);
+    print_map(map, height, width);
 
+    char cmd;
+    while (1) {
+        printf("Движение (W/A/S/D), Q — выйти домой: ");
+        // Очистка буфера ввода
+        int c;
+        while ((c = getchar()) != '\n' && c != EOF) {}
+        if (scanf(" %c", &cmd) != 1) {
+            printf("Ошибка ввода. Введите W, A, S, D или Q.\n");
+            continue;
+        }
+
+        int res = move_hero(map, height, width, &hero_x, &hero_y, cmd);
+        if (res == -1) {
+            printf("Вы сбежали домой!\n");
+            free_map(map, height);
+            break;
+        }
+        if (res == 1) {
+            print_map(map, height, width);
+        }
+    }
+}
 int main() {
     SetConsoleOutputCP(65001); // для вывода русских букв
     srand((unsigned)time(NULL));
@@ -256,6 +282,7 @@ int main() {
         printf("[7] Найти предмет по названию\n");
         printf("[8] Записать состояние фермы в дневник\n");
         printf("[9] Доска объявлений\n");
+        printf("[10] Отправиться в приключение\n");
         printf("Выберите пункт меню: ");
 
         while (scanf("%d", &choice) != 1) {
@@ -341,6 +368,9 @@ int main() {
             break;
         case 9:
             process_bulletin_board(current_day, inventory);
+            break;
+        case 10:
+            adventure_mode();
             break;
         }
     }
