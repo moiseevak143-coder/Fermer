@@ -2,7 +2,9 @@
 #include <stdio.h>
 #include <windows.h>
 #include <stdbool.h>
-#include <string.h> 
+#include <string.h>
+#include <locale.h>
+
 
 #define HOURS_PER_DAY 24 // кол-во часов в сутках
 #define INVENTORY_SIZE 10
@@ -22,6 +24,8 @@ char item_names[MAX_ITEMS][MAX_ITEM_NAME_LEN];
 #define ITEM_FLOWER 9
 
 void find_item_by_name(int inv[]);
+void save_diary(int inv[], int day, int hour, char name[]);
+
 
 // Функция загрузки каталога названий предметов из файла items.txt
 void load_item_catalog() {
@@ -54,6 +58,7 @@ void load_item_catalog() {
 }
 
 int main() {
+    setlocale(LC_ALL, "Russian_Russia.1251");
     SetConsoleOutputCP(65001); // для вывода русских букв
     int current_day = 1;
     int current_hour = 8;
@@ -89,6 +94,7 @@ int main() {
         printf("[5] Выбросить предмет\n");
         printf("[6] Очистка от мусора (по ID)\n");
         printf("[7] Найти предмет по названию\n");
+        printf("[8] Записать состояние фермы в дневник\n");
         printf("Выберите пункт меню: ");
 
         while (scanf("%d", &choice) != 1) {
@@ -169,6 +175,9 @@ int main() {
         default:
             printf("Неверный пункт меню. Попробуйте снова.\n");
             break;
+        case 8:
+            save_diary(inventory, current_day, current_hour, player_name);
+            break;
         }
     }
     return 0;
@@ -225,4 +234,26 @@ void find_item_by_name(int inv[])
     {
         printf("Предмет с таким названием не найден в каталоге.\n");
     }
+}
+// Пункт [8]: Записать состояние фермы в дневник
+void save_diary(int inv[], int day, int hour, char name[]) {
+    FILE* file = fopen("diary.txt", "a"); // "a" = открыть и дописать в конец
+    if (!file) {
+        printf("Ошибка: не удалось создать файл diary.txt\n");
+        return;
+    }
+
+    fprintf(file, "--- Запись фермы ---\n");
+    fprintf(file, "Имя: %s\n", name);
+    fprintf(file, "Время: День %d, %02d:00\n", day, hour);
+    fprintf(file, "Инвентарь:\n");
+
+    for (int i = 0; i < INVENTORY_SIZE; i++) {
+        fprintf(file, "  Слот %d: [%d] (%s)\n", i, inv[i], item_names[inv[i]]);
+    }
+
+    fprintf(file, "\n"); // пустая строка-разделитель
+    fclose(file); // обязательно закрыть!
+
+    printf("Дневник сохранён в файл diary.txt\n");
 }
