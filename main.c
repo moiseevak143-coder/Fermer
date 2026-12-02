@@ -3,6 +3,8 @@
 #include <windows.h>
 #include <stdbool.h>
 #include <string.h>
+#include <stdlib.h>   // для malloc, free, rand, srand
+#include <time.h>     // для time()
 
 
 
@@ -23,10 +25,54 @@ char item_names[MAX_ITEMS][MAX_ITEM_NAME_LEN];
 #define ITEM_APPLE 8
 #define ITEM_FLOWER 9
 
+#define MAP_MIN_SIZE 5
+#define MAP_MAX_SIZE 30
+#define WALL '#'
+#define FLOOR '.'
+#define TREE 'T'
+#define ROCK 'R'
+#define ICE '~'     
+#define HERO '@'
+
+// Структура для хранения игровой карты
+typedef struct {
+    char** grid;   // двумерный динамический массив
+    int height;
+    int width;
+    int hero_x;
+    int hero_y;
+    int depth;     // счётчик глубины/этажа
+} GameMap;
+
 void find_item_by_name(int inv[]);
 void save_diary(int inv[], int day, int hour, char name[]);
 void process_bulletin_board(int current_day, int inv[]);
 
+// Выделение памяти под карту
+char** alloc_map(int height, int width) {
+    char** map = (char**)malloc(height * sizeof(char*));
+    if (!map) {
+        printf("Ошибка выделения памяти!\n");
+        exit(1);
+    }
+    for (int i = 0; i < height; i++) {
+        map[i] = (char*)malloc(width * sizeof(char));
+        if (!map[i]) {
+            printf("Ошибка выделения памяти!\n");
+            exit(1);
+        }
+    }
+    return map;
+}
+
+// Освобождение памяти 
+void free_map(char** map, int height) {
+    if (!map) return;
+    for (int i = 0; i < height; i++) {
+        free(map[i]);
+    }
+    free(map);
+}
 
 // Функция загрузки каталога названий предметов из файла items.txt
 void load_item_catalog() {
