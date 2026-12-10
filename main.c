@@ -2,7 +2,9 @@
 #include <stdio.h>
 #include <windows.h>
 #include <stdbool.h>
-#include <string.h> 
+#include <string.h>
+#include <locale.h>
+
 
 #define HOURS_PER_DAY 24 // кол-во часов в сутках
 #define INVENTORY_SIZE 10
@@ -22,6 +24,8 @@ char item_names[MAX_ITEMS][MAX_ITEM_NAME_LEN];
 #define ITEM_FLOWER 9
 
 void find_item_by_name(int inv[]);
+void save_diary(int inv[], int day, int hour, char name[]);
+
 
 // Функция загрузки каталога названий предметов из файла items.txt
 void load_item_catalog() {
@@ -41,41 +45,43 @@ void load_item_catalog() {
         strcpy(item_names[ITEM_FLOWER], "Flower");
         return;
     }
-    int i = 0;
+    int id = 0;
     while (id < MAX_ITEMS && fscanf(file, "%31s", item_names[id]) == 1) {
         id++;
     }
     fclose(file);
-}
-printf("\n--- Каталог загружен ---\n");
-for (int i = 0; i < MAX_ITEMS; i++) {
-    printf("ID %d: [%s]\n", i, item_names[i]);
+
+    printf("\n--- Каталог загружен ---\n");
+    for (int i = 0; i < MAX_ITEMS; i++) {
+        printf("ID %d: [%s]\n", i, item_names[i]);
+    }
 }
 
 int main() {
+    setlocale(LC_ALL, "Russian_Russia.1251");
     SetConsoleOutputCP(65001); // для вывода русских букв
-    int current_day = 1; 
+    int current_day = 1;
     int current_hour = 8;
     int choice; // переменная для хранения выбора пользователя в меню 
     int work_hours = 0;
     int i;
     int slot_index, item_id;
     int target_id, cleared_count;
-    
+
     // Инициализация инвентаря
     int inventory[INVENTORY_SIZE] = {
-        ITEM_WOOD, ITEM_STONE, ITEM_EMPTY, 
-        ITEM_WATER, ITEM_FOOD, ITEM_HOE, 
+        ITEM_WOOD, ITEM_STONE, ITEM_EMPTY,
+        ITEM_WATER, ITEM_FOOD, ITEM_HOE,
         ITEM_SEEDS, ITEM_EMPTY, ITEM_APPLE, ITEM_FLOWER
     };
-    char player_name[32]; 
-    printf("Введите ваше имя: "); 
-    fgets(player_name, sizeof(player_name), stdin); 
-    size_t len = strlen(player_name); 
-    if (len > 0 && player_name[len - 1] == '\n') 
+    char player_name[32];
+    printf("Введите ваше имя: ");
+    fgets(player_name, sizeof(player_name), stdin);
+    size_t len = strlen(player_name);
+    if (len > 0 && player_name[len - 1] == '\n')
         player_name[len - 1] = '\0';
 
-   load_item_catalog(); // Вызываем загрузку названий!
+    load_item_catalog(); // Вызываем загрузку названий!
 
     while (1) {
         printf("\n--- Меню ---\n");
@@ -88,86 +94,90 @@ int main() {
         printf("[5] Выбросить предмет\n");
         printf("[6] Очистка от мусора (по ID)\n");
         printf("[7] Найти предмет по названию\n");
+        printf("[8] Записать состояние фермы в дневник\n");
         printf("Выберите пункт меню: ");
-        
+
         while (scanf("%d", &choice) != 1) {
             scanf("%*s");
             printf("Ошибка ввода. Введите число: ");
         }
-        
-        switch (choice) {
-            case 0:
-                printf("Выход из программы.\n");
-                return 0;
-            case 1:
-                printf("Текущее время: День %d, %02d:00\n", current_day, current_hour);
-                break;
-            case 2:
-                printf("Сколько часов вы хотите поработать? ");
-                while (scanf("%d", &work_hours) != 1 || work_hours < 0) {
-                    scanf("%*s");
-                    printf("Ошибка ввода. Введите положительное число часов: ");
-                }
-                current_hour += work_hours;
-                while (current_hour >= HOURS_PER_DAY) {
-                    current_hour -= HOURS_PER_DAY;
-                    current_day++;
-                }
-                printf("Вы успешно поработали. Текущее время: День %d, %02d:00\n", current_day, current_hour);
-                break;
-            case 3:
-                printf("\n--- Инвентарь ---\n");
-                for (i = 0; i < INVENTORY_SIZE; i++) {
-                    // Выводим ID предмета и название из массива item_names[]
-                    printf("Слот %d: [%d] (%s)\n", i, inventory[i], item_names[inventory[i]]);
-                }
-                break;
-            case 4:
-                printf("Введите индекс слота (0-%d): ", INVENTORY_SIZE - 1);
-                while (scanf("%d", &slot_index) != 1 || slot_index < 0 || slot_index >= INVENTORY_SIZE) {
-                    scanf("%*s");
-                    printf("Ошибка ввода. Введите индекс от 0 до %d: ", INVENTORY_SIZE - 1);
-                }
-                printf("Введите ID предмета: ");
-                while (scanf("%d", &item_id) != 1 || item_id < 0) {
-                    scanf("%*s");
-                    printf("Ошибка ввода. Введите положительное число (ID): ");
-                }
-                inventory[slot_index] = item_id;
-                printf("Предмет с ID %d успешно положен в слот %d.\n", item_id, slot_index);
-                break;
-            case 5:
-                printf("Введите индекс слота для очистки (0-%d): ", INVENTORY_SIZE - 1);
-                while (scanf("%d", &slot_index) != 1 || slot_index < 0 || slot_index >= INVENTORY_SIZE) {
-                    scanf("%*s");
-                    printf("Ошибка ввода. Введите индекс от 0 до %d: ", INVENTORY_SIZE - 1);
-                }
-                inventory[slot_index] = ITEM_EMPTY;
-                printf("Слот %d очищен.\n", slot_index);
-                break;
-            case 6:
-                printf("Введите ID предмета для очистки: ");
-                while (scanf("%d", &target_id) != 1) {
-                    scanf("%*s");
-                    printf("Ошибка ввода. Введите число (ID): ");
-                }
-                cleared_count = 0;
-                for (i = 0; i < INVENTORY_SIZE; i++) {
-                    if (inventory[i] == target_id) {
-                        inventory[i] = ITEM_EMPTY;
-                        cleared_count++;
-                    }
-                }
-            break;
-            case 7:
-                find_item_by_name(inventory);
-                break;
 
-                printf("Очищено слотов: %d\n", cleared_count);
-                break;
-            default:
-                printf("Неверный пункт меню. Попробуйте снова.\n");
-                break;
+        switch (choice) {
+        case 0:
+            printf("Выход из программы.\n");
+            return 0;
+        case 1:
+            printf("Текущее время: День %d, %02d:00\n", current_day, current_hour);
+            break;
+        case 2:
+            printf("Сколько часов вы хотите поработать? ");
+            while (scanf("%d", &work_hours) != 1 || work_hours < 0) {
+                scanf("%*s");
+                printf("Ошибка ввода. Введите положительное число часов: ");
+            }
+            current_hour += work_hours;
+            while (current_hour >= HOURS_PER_DAY) {
+                current_hour -= HOURS_PER_DAY;
+                current_day++;
+            }
+            printf("Вы успешно поработали. Текущее время: День %d, %02d:00\n", current_day, current_hour);
+            break;
+        case 3:
+            printf("\n--- Инвентарь ---\n");
+            for (i = 0; i < INVENTORY_SIZE; i++) {
+                // Выводим ID предмета и название из массива item_names[]
+                printf("Слот %d: [%d] (%s)\n", i, inventory[i], item_names[inventory[i]]);
+            }
+            break;
+        case 4:
+            printf("Введите индекс слота (0-%d): ", INVENTORY_SIZE - 1);
+            while (scanf("%d", &slot_index) != 1 || slot_index < 0 || slot_index >= INVENTORY_SIZE) {
+                scanf("%*s");
+                printf("Ошибка ввода. Введите индекс от 0 до %d: ", INVENTORY_SIZE - 1);
+            }
+            printf("Введите ID предмета: ");
+            while (scanf("%d", &item_id) != 1 || item_id < 0) {
+                scanf("%*s");
+                printf("Ошибка ввода. Введите положительное число (ID): ");
+            }
+            inventory[slot_index] = item_id;
+            printf("Предмет с ID %d успешно положен в слот %d.\n", item_id, slot_index);
+            break;
+        case 5:
+            printf("Введите индекс слота для очистки (0-%d): ", INVENTORY_SIZE - 1);
+            while (scanf("%d", &slot_index) != 1 || slot_index < 0 || slot_index >= INVENTORY_SIZE) {
+                scanf("%*s");
+                printf("Ошибка ввода. Введите индекс от 0 до %d: ", INVENTORY_SIZE - 1);
+            }
+            inventory[slot_index] = ITEM_EMPTY;
+            printf("Слот %d очищен.\n", slot_index);
+            break;
+        case 6:
+            printf("Введите ID предмета для очистки: ");
+            while (scanf("%d", &target_id) != 1) {
+                scanf("%*s");
+                printf("Ошибка ввода. Введите число (ID): ");
+            }
+            cleared_count = 0;
+            for (i = 0; i < INVENTORY_SIZE; i++) {
+                if (inventory[i] == target_id) {
+                    inventory[i] = ITEM_EMPTY;
+                    cleared_count++;
+                }
+            }
+            break;
+        case 7:
+            find_item_by_name(inventory);
+            break;
+
+            printf("Очищено слотов: %d\n", cleared_count);
+            break;
+        default:
+            printf("Неверный пункт меню. Попробуйте снова.\n");
+            break;
+        case 8:
+            save_diary(inventory, current_day, current_hour, player_name);
+            break;
         }
     }
     return 0;
@@ -176,11 +186,11 @@ int main() {
 // Функция поиска предмета по названию
 void find_item_by_name(int inv[])
 {
-    char input[MAX_ITEM_NAME_LEN]; 
-    int found_id = -1;           
+    char input[MAX_ITEM_NAME_LEN];
+    int found_id = -1;
     printf("Введите название предмета для поиска: ");
 
-    int c; 
+    int c;
     while ((c = getchar()) != '\n' && c != EOF) {
         continue;
     }
@@ -194,8 +204,8 @@ void find_item_by_name(int inv[])
     {
         if (strcmp(item_names[i], input) == 0)
         {
-            found_id = i; 
-            break;        
+            found_id = i;
+            break;
         }
     }
 
@@ -215,11 +225,35 @@ void find_item_by_name(int inv[])
 
         if (is_in_inventory)
             printf("Предмет \"%s\" найден в вашем инвентаре!, предмет находится в слоте: %d\n", item_names[found_id], found_id);
+
         else
             printf("Предмет \"%s\" существует, но у вас его нет.\n", item_names[found_id]);
+
     }
     else
     {
         printf("Предмет с таким названием не найден в каталоге.\n");
     }
+}
+// Пункт [8]: Записать состояние фермы в дневник
+void save_diary(int inv[], int day, int hour, char name[]) {
+    FILE* file = fopen("diary.txt", "a"); // "a" = открыть и дописать в конец
+    if (!file) {
+        printf("Ошибка: не удалось создать файл diary.txt\n");
+        return;
+    }
+
+    fprintf(file, "--- Запись фермы ---\n");
+    fprintf(file, "Имя: %s\n", name);
+    fprintf(file, "Время: День %d, %02d:00\n", day, hour);
+    fprintf(file, "Инвентарь:\n");
+
+    for (int i = 0; i < INVENTORY_SIZE; i++) {
+        fprintf(file, "  Слот %d: [%d] (%s)\n", i, inv[i], item_names[inv[i]]);
+    }
+
+    fprintf(file, "\n"); // пустая строка-разделитель
+    fclose(file); // обязательно закрыть!
+
+    printf("Дневник сохранён в файл diary.txt\n");
 }
