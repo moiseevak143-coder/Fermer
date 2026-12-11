@@ -3,7 +3,7 @@
 #include <windows.h>
 #include <stdbool.h>
 #include <string.h>
-#include <locale.h>
+
 
 
 #define HOURS_PER_DAY 24 // кол-во часов в сутках
@@ -25,6 +25,7 @@ char item_names[MAX_ITEMS][MAX_ITEM_NAME_LEN];
 
 void find_item_by_name(int inv[]);
 void save_diary(int inv[], int day, int hour, char name[]);
+void process_bulletin_board(int current_day, int inv[]);
 
 
 // Функция загрузки каталога названий предметов из файла items.txt
@@ -58,7 +59,6 @@ void load_item_catalog() {
 }
 
 int main() {
-    setlocale(LC_ALL, "Russian_Russia.1251");
     SetConsoleOutputCP(65001); // для вывода русских букв
     int current_day = 1;
     int current_hour = 8;
@@ -95,6 +95,7 @@ int main() {
         printf("[6] Очистка от мусора (по ID)\n");
         printf("[7] Найти предмет по названию\n");
         printf("[8] Записать состояние фермы в дневник\n");
+        printf("[9] Доска объявлений\n");
         printf("Выберите пункт меню: ");
 
         while (scanf("%d", &choice) != 1) {
@@ -178,6 +179,9 @@ int main() {
         case 8:
             save_diary(inventory, current_day, current_hour, player_name);
             break;
+        case 9:
+            process_bulletin_board(current_day, inventory);
+            break;
         }
     }
     return 0;
@@ -235,25 +239,101 @@ void find_item_by_name(int inv[])
         printf("Предмет с таким названием не найден в каталоге.\n");
     }
 }
-// Пункт [8]: Записать состояние фермы в дневник
+// Пункт 8: Записать состояние фермы в дневник
 void save_diary(int inv[], int day, int hour, char name[]) {
-    FILE* file = fopen("diary.txt", "a"); // "a" = открыть и дописать в конец
+    // Если файла нет — он создастся. Если есть — новые записи добавятся в конец.
+    FILE* file = fopen("diary.txt", "a");
     if (!file) {
-        printf("Ошибка: не удалось создать файл diary.txt\n");
+        printf("Ошибка: не удалось открыть файл diary.txt\n");
         return;
     }
-
+    printf("\n--- Запись фермы ---\n");
     fprintf(file, "--- Запись фермы ---\n");
-    fprintf(file, "Имя: %s\n", name);
+
+    printf("Фермер: %s\n", name);
+    fprintf(file, "Фермер: %s\n", name);
+
+    printf("Время: День %d, %02d:00\n", day, hour);
     fprintf(file, "Время: День %d, %02d:00\n", day, hour);
+
+    printf("Инвентарь:\n");
     fprintf(file, "Инвентарь:\n");
 
     for (int i = 0; i < INVENTORY_SIZE; i++) {
+        // Одна и та же строка уходит и в консоль, и в файл
+        printf("  Слот %d: [%d] (%s)\n", i, inv[i], item_names[inv[i]]);
         fprintf(file, "  Слот %d: [%d] (%s)\n", i, inv[i], item_names[inv[i]]);
     }
 
-    fprintf(file, "\n"); // пустая строка-разделитель
-    fclose(file); // обязательно закрыть!
+    printf("\n");
+    fprintf(file, "\n");
+
+    fclose(file);
 
     printf("Дневник сохранён в файл diary.txt\n");
+}
+// Доска объявлений 
+void process_bulletin_board(int current_day, int inv[]) {
+    // Открываем входной файл с заказами
+    FILE* in = fopen("input.txt", "r");
+    if (!in) {
+        printf("Ошибка: не найден файл input.txt\n");
+        return;
+    }
+
+    //Открываем выходной файл (перезаписываем старый результат)
+    FILE* out = fopen("output.txt", "w");
+    if (!out) {
+        printf("Ошибка: не удалось создать output.txt\n");
+        fclose(in);
+        return;
+    }
+
+    printf("\n--- Активные квесты (День %d) ---\n", current_day);
+    fprintf(out, "--- Активные квесты (День %d) ---\n", current_day);
+
+    char line[128];
+    while (fgets(line, sizeof(line), in)) {
+        int quest_day;
+        char customer[32];
+        char item_name[32];
+        int reward;
+
+        int parsed = sscanf(line, "%d | %31[^|] | %31[^|] | %d",
+            &quest_day, customer, item_name, &reward);
+
+        if (parsed != 4) continue;
+
+        size_t clen = strlen(customer);
+        if (clen > 0 && customer[clen - 1] == ' ') customer[clen - 1] = '\0';
+        size_t ilen = strlen(item_name);
+        if (ilen > 0 && item_name[ilen - 1] == ' ') item_name[ilen - 1] = '\0';
+
+        if (quest_day > current_day) continue;
+
+        bool has_item = false;
+        for (int i = 0; i < INVENTORY_SIZE; i++) {
+            if (strcmp(item_names[inv[i]], item_name) == 0) {
+                has_item = true;
+                break;
+            }
+        }
+
+        if (has_item) {
+            printf("%s | %s | %d [ГОТОВО К СДАЧЕ]\n", customer, item_name, reward);
+            fprintf(out, "%s | %s | %d [ГОТОВО К СДАЧЕ]\n", customer, item_name, reward);
+        }
+        else {
+            printf("%s | %s | %d [В ПРОЦЕССЕ]\n", customer, item_name, reward);
+            fprintf(out, "%s | %s | %d [В ПРОЦЕССЕ]\n", customer, item_name, reward);
+        }
+    }
+
+    printf("\n");
+    fprintf(out, "\n");
+
+    fclose(in);
+    fclose(out);
+
+    printf("Результат также сохранён в output.txt\n");
 }
