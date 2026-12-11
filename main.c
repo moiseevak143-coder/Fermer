@@ -96,9 +96,6 @@ void load_item_catalog() {
     }
 }
 
-// Генерация карты со льдом (вариант 3)
-// Возвращает указатель на двумерный массив, а размеры и координаты героя
-// передаются через указатели, чтобы функция могла их изменить.
 char** generate_map(int* height, int* width, int* hero_x, int* hero_y) {
     // Случайный размер от 5 до 30
     *height = MAP_MIN_SIZE + rand() % (MAP_MAX_SIZE - MAP_MIN_SIZE + 1);
@@ -116,13 +113,13 @@ char** generate_map(int* height, int* width, int* hero_x, int* hero_y) {
                 int r = rand() % 100;
                 if (r < 15)       map[y][x] = TREE;   // 15% деревья
                 else if (r < 25)  map[y][x] = ROCK;   // 10% камни
-                else if (r < 40)  map[y][x] = ICE;    // 15% лёд (вариант 3)
+                else if (r < 40)  map[y][x] = ICE;    // 15% лёд 
                 else              map[y][x] = FLOOR;
             }
         }
     }
 
-    // Ставим героя на случайную свободную клетку (не на границе, не на льду)
+    // Ставим героя на случайную свободную клетку 
     int placed = 0;
     while (!placed) {
         int x = 1 + rand() % (*width - 2);
@@ -149,8 +146,80 @@ void print_map(char** map, int height, int width) {
     }
     printf("\n");
 }
+
+// Проверка, можно ли пройти в клетку
+bool is_walkable(char cell) {
+    return cell != WALL && cell != TREE && cell != ROCK;
+}
+
+int move_hero(char** map, int height, int width, int* hero_x, int* hero_y, char dir) {
+    int nx = *hero_x;
+    int ny = *hero_y;
+
+    switch (dir) {
+    case 'w': case 'W': ny--; break;
+    case 's': case 'S': ny++; break;
+    case 'a': case 'A': nx--; break;
+    case 'd': case 'D': nx++; break;
+    case 'q': case 'Q': return -1;
+    default: return 0;
+    }
+
+    if (nx < 0 || nx >= width || ny < 0 || ny >= height) {
+        printf("За границей карты!\n");
+        return 0;
+    }
+    if (!is_walkable(map[ny][nx])) {
+        printf("Туда нельзя пройти!\n");
+        return 0;
+    }
+
+    // Запоминаем, на что наступаем, ДО того как поставить героя
+    char target = map[ny][nx];
+
+    // Делаем первый шаг
+    map[*hero_y][*hero_x] = FLOOR;
+    map[ny][nx] = HERO;
+    *hero_x = nx;
+    *hero_y = ny;
+
+    // Если наступили на лёд — скользим
+    while (target == ICE) {
+        int sx = *hero_x;
+        int sy = *hero_y;
+        switch (dir) {
+        case 'w': case 'W': sy--; break;
+        case 's': case 'S': sy++; break;
+        case 'a': case 'A': sx--; break;
+        case 'd': case 'D': sx++; break;
+        }
+
+        if (sx < 0 || sx >= width || sy < 0 || sy >= height) {
+            printf("Вы скользите и чуть не вылетели за край!\n");
+            break;
+        }
+        if (!is_walkable(map[sy][sx])) {
+            printf("Вы врезались в препятствие и остановились.\n");
+            break;
+        }
+
+        // Запоминаем, на что наступаем на следующем шаге
+        target = map[sy][sx];
+
+        map[*hero_y][*hero_x] = ICE;  // оставляем лёд на месте
+        map[sy][sx] = HERO;
+        *hero_x = sx;
+        *hero_y = sy;
+
+        printf("Вы скользите по льду...\n");
+    }
+
+    return 1;
+}
+
 int main() {
     SetConsoleOutputCP(65001); // для вывода русских букв
+    srand((unsigned)time(NULL));
     int current_day = 1;
     int current_hour = 8;
     int choice; // переменная для хранения выбора пользователя в меню 
