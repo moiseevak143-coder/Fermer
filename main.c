@@ -34,15 +34,7 @@ char item_names[MAX_ITEMS][MAX_ITEM_NAME_LEN];
 #define ICE '~'     
 #define HERO '@'
 
-// Структура для хранения игровой карты
-typedef struct {
-    char** grid;   // двумерный динамический массив
-    int height;
-    int width;
-    int hero_x;
-    int hero_y;
-    int depth;     // счётчик глубины/этажа
-} GameMap;
+
 
 void find_item_by_name(int inv[]);
 void save_diary(int inv[], int day, int hour, char name[]);
@@ -104,6 +96,59 @@ void load_item_catalog() {
     }
 }
 
+// Генерация карты со льдом (вариант 3)
+// Возвращает указатель на двумерный массив, а размеры и координаты героя
+// передаются через указатели, чтобы функция могла их изменить.
+char** generate_map(int* height, int* width, int* hero_x, int* hero_y) {
+    // Случайный размер от 5 до 30
+    *height = MAP_MIN_SIZE + rand() % (MAP_MAX_SIZE - MAP_MIN_SIZE + 1);
+    *width = MAP_MIN_SIZE + rand() % (MAP_MAX_SIZE - MAP_MIN_SIZE + 1);
+
+    char** map = alloc_map(*height, *width);
+
+    // Заполняем: границы — стены, внутри — пол, препятствия и лёд
+    for (int y = 0; y < *height; y++) {
+        for (int x = 0; x < *width; x++) {
+            if (y == 0 || y == *height - 1 || x == 0 || x == *width - 1) {
+                map[y][x] = WALL;
+            }
+            else {
+                int r = rand() % 100;
+                if (r < 15)       map[y][x] = TREE;   // 15% деревья
+                else if (r < 25)  map[y][x] = ROCK;   // 10% камни
+                else if (r < 40)  map[y][x] = ICE;    // 15% лёд (вариант 3)
+                else              map[y][x] = FLOOR;
+            }
+        }
+    }
+
+    // Ставим героя на случайную свободную клетку (не на границе, не на льду)
+    int placed = 0;
+    while (!placed) {
+        int x = 1 + rand() % (*width - 2);
+        int y = 1 + rand() % (*height - 2);
+        if (map[y][x] == FLOOR) {
+            map[y][x] = HERO;
+            *hero_x = x;
+            *hero_y = y;
+            placed = 1;
+        }
+    }
+
+    return map;
+}
+
+// Отрисовка карты
+void print_map(char** map, int height, int width) {
+    printf("\n");
+    for (int y = 0; y < height; y++) {
+        for (int x = 0; x < width; x++) {
+            putchar(map[y][x]);
+        }
+        putchar('\n');
+    }
+    printf("\n");
+}
 int main() {
     SetConsoleOutputCP(65001); // для вывода русских букв
     int current_day = 1;
