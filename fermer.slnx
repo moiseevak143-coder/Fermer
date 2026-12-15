@@ -1,0 +1,7 @@
+<Solution>
+  <Configurations>
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Project Path="fermer.vcxproj" Id="c8d7a8c6-55c8-41f2-b0d4-c5dda7bf7ffb" />
+</Solution>

@@ -1,0 +1,11 @@
+.vs/
+Debug/
+x64/
+*.exe
+*.pdb
+*.ilk
+*.obj
+*.log
+diary.txt
+output.txt
+
