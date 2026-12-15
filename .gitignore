@@ -8,4 +8,10 @@ x64/
 *.log
 diary.txt
 output.txt
+*.exe
+*.o
+*.out
+.vs/
+.idea/
+*.obj
 

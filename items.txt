@@ -1,0 +1,10 @@
+Empty
+Wood
+Stone
+Seeds
+Water
+Food
+Tool
+Hoe
+Apple
+Flower
