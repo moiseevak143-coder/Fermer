@@ -1,3 +1,4 @@
+#define _CRT_SECURE_NO_WARNINGS
 #include "map.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -81,6 +82,9 @@ void generate_map(struct Map* m, struct Player* p) {
                     else if (m->info.biome == BIOME_RUINS) m->grid[y][x] = ROCK;
                     else m->grid[y][x] = TREE;
                 }
+                else if (r < m->info.obstacle_percent + 15) {
+                    m->grid[y][x] = ICE; // 15% лёд
+                }
                 else {
                     m->grid[y][x] = FLOOR;
                 }
@@ -100,6 +104,31 @@ void generate_map(struct Map* m, struct Player* p) {
             placed = 1;
         }
     }
+    // Лестница вверх U 
+    int dirs[4][2] = { { -1, 0 },{ 1, 0 },{ 0, -1 },{ 0, 1 } };
+    int u_placed = 0;
+    while (!u_placed) {
+        int d = rand() % 4;
+        int ux = p->x + dirs[d][1];
+        int uy = p->y + dirs[d][0];
+        if (ux > 0 && ux < m->width - 1 && uy > 0 && uy < m->height - 1 && m->grid[uy][ux] == FLOOR) {
+            m->grid[uy][ux] = STAIRS_UP;
+            u_placed = 1;
+        }
+    }
+
+    // Лестница вниз D 
+    int d_placed = 0;
+    while (!d_placed) {
+        int x = 1 + rand() % (m->width - 2);
+        int y = 1 + rand() % (m->height - 2);
+        if (m->grid[y][x] == FLOOR) {
+            m->grid[y][x] = STAIRS_DOWN;
+            d_placed = 1;
+        }
+    }
+
+    p->under_hero = FLOOR;
 }
 
 // Отрисовка карты
@@ -117,4 +146,79 @@ void print_map(struct Map* m) {
 // Проверка проходимости
 bool is_walkable(char cell) {
     return cell != WALL && cell != TREE && cell != ROCK;
+}
+
+int move_hero(struct Map* m, struct Player* p, char dir) {
+    int nx = p->x;
+    int ny = p->y;
+
+    switch (dir) {
+    case 'w': case 'W': ny--; break;
+    case 's': case 'S': ny++; break;
+    case 'a': case 'A': nx--; break;
+    case 'd': case 'D': nx++; break;
+    case 'q': case 'Q':
+        if (p->under_hero == STAIRS_UP) {
+            return -1;
+        }
+        else {
+            printf("Выход домой работает только на лестнице вверх (U)!\n");
+            return 0;
+        }
+    default: return 0;
+    }
+
+    if (nx < 0 || nx >= m->width || ny < 0 || ny >= m->height) {
+        printf("За границей карты!\n");
+        return 0;
+    }
+    if (!is_walkable(m->grid[ny][nx])) {
+        printf("Туда нельзя пройти!\n");
+        return 0;
+    }
+
+    char target = m->grid[ny][nx];
+
+    // Первый шаг
+    m->grid[p->y][p->x] = p->under_hero;
+    m->grid[ny][nx] = HERO;
+    p->x = nx;
+    p->y = ny;
+    p->under_hero = target;
+
+    // Скольжение по льду
+    while (p->under_hero == ICE) {
+        int sx = p->x;
+        int sy = p->y;
+        switch (dir) {
+        case 'w': case 'W': sy--; break;
+        case 's': case 'S': sy++; break;
+        case 'a': case 'A': sx--; break;
+        case 'd': case 'D': sx++; break;
+        }
+
+        if (sx < 0 || sx >= m->width || sy < 0 || sy >= m->height) {
+            printf("Вы скользите и чуть не вылетели за край!\n");
+            break;
+        }
+        if (!is_walkable(m->grid[sy][sx])) {
+            printf("Вы врезались в препятствие и остановились.\n");
+            break;
+        }
+
+        char next = m->grid[sy][sx];
+        m->grid[p->y][p->x] = p->under_hero;
+        m->grid[sy][sx] = HERO;
+        p->x = sx;
+        p->y = sy;
+        p->under_hero = next;
+        printf("Вы скользите по льду...\n");
+    }
+
+    if (p->under_hero == STAIRS_DOWN) {
+        printf("Вы нашли лестницу вниз!\n");
+        return 2;
+    }
+
+    return 1;
 }

@@ -25,6 +25,7 @@ struct Player* create_player(void) {
     p->x = 0;
     p->y = 0;
     p->maps_drawn = 0;
+    p->under_hero = '.';
 
     for (int i = 0; i < INVENTORY_SIZE; i++) {
         p->inventory[i] = 0;
