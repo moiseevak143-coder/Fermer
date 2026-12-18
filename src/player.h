@@ -1,5 +1,6 @@
 #ifndef PLAYER_H
 #define PLAYER_H
+#define HOURS_PER_DAY 24
 
 #include <stdbool.h>
 
