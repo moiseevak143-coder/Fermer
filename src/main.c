@@ -62,6 +62,7 @@ void adventure_mode(struct Player* p, int* day, int* hour) {
         int res = move_hero(&m, p, cmd);
         if (res == -1) {
             printf("Вы вышли домой!\n");
+            free_map_entities(&m);
             free_map(m.grid, m.height);
             return;
         }
@@ -83,6 +84,7 @@ void adventure_mode(struct Player* p, int* day, int* hour) {
         }
         else if (res == 2) {
             // Переход на новый этаж
+            free_map_entities(&m);
             free_map(m.grid, m.height);
             generate_map(&m, p);
             m.depth++;
@@ -140,6 +142,7 @@ int main() {
         printf("[5] Дневник\n");
         printf("[6] Доска объявлений\n");
         printf("[7] Отправиться в приключение\n");
+        printf("[8] Продать карты\n");
         printf("Выберите пункт меню: ");
 
         int choice;
@@ -336,6 +339,32 @@ int main() {
             break;
         default:
             printf("Неверный пункт меню.\n");
+            break;
+        case 8:
+            if (!player) {
+                printf("Персонаж не создан!\n");
+                break;
+            }
+            if (player->maps_drawn == 0) {
+                printf("У вас нет зарисованных карт для продажи.\n");
+                break;
+            }
+            printf("У вас %d карт(ы). Продать все по 15 золота за штуку? (1 - да, 0 - нет): ", player->maps_drawn);
+            int confirm;
+            while (scanf("%d", &confirm) != 1 || (confirm != 0 && confirm != 1)) {
+                clear_input_buffer();
+                printf("Введите 1 или 0: ");
+            }
+            clear_input_buffer();
+            if (confirm == 1) {
+                int earned = player->maps_drawn * 15;
+                player->gold += earned;
+                player->maps_drawn = 0;
+                printf("Вы продали карты и получили %d золота.\n", earned);
+            }
+            else {
+                printf("Продажа отменена.\n");
+            }
             break;
         }
     }

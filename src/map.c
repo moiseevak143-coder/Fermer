@@ -1,5 +1,6 @@
 #define _CRT_SECURE_NO_WARNINGS
 #include "map.h"
+#include "entity.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -70,6 +71,7 @@ void generate_map(struct Map* m, struct Player* p) {
 
     generate_biome(&m->info);
 
+    // Заполняем карту
     for (int y = 0; y < m->height; y++) {
         for (int x = 0; x < m->width; x++) {
             if (y == 0 || y == m->height - 1 || x == 0 || x == m->width - 1) {
@@ -83,7 +85,7 @@ void generate_map(struct Map* m, struct Player* p) {
                     else m->grid[y][x] = TREE;
                 }
                 else if (r < m->info.obstacle_percent + 15) {
-                    m->grid[y][x] = ICE; // 15% лёд
+                    m->grid[y][x] = ICE;
                 }
                 else {
                     m->grid[y][x] = FLOOR;
@@ -92,7 +94,7 @@ void generate_map(struct Map* m, struct Player* p) {
         }
     }
 
-    // Ставим героя
+    // Ставим героя (только внутри, не на границе)
     int placed = 0;
     while (!placed) {
         int x = 1 + rand() % (m->width - 2);
@@ -104,7 +106,8 @@ void generate_map(struct Map* m, struct Player* p) {
             placed = 1;
         }
     }
-    // Лестница вверх U 
+
+    // Лестница вверх U — рядом с героем
     int dirs[4][2] = { { -1, 0 },{ 1, 0 },{ 0, -1 },{ 0, 1 } };
     int u_placed = 0;
     while (!u_placed) {
@@ -117,7 +120,7 @@ void generate_map(struct Map* m, struct Player* p) {
         }
     }
 
-    // Лестница вниз D 
+    // Лестница вниз D — в случайном свободном месте
     int d_placed = 0;
     while (!d_placed) {
         int x = 1 + rand() % (m->width - 2);
@@ -128,7 +131,14 @@ void generate_map(struct Map* m, struct Player* p) {
         }
     }
 
+    // Под героем — пол
     p->under_hero = FLOOR;
+
+    // Создаём массив сущностей для этажа
+    m->entities = (struct EntityArray*)malloc(sizeof(struct EntityArray));
+    if (m->entities) {
+        generate_entities(m, m->entities, m->depth);
+    }
 }
 
 // Отрисовка карты
@@ -158,16 +168,13 @@ int move_hero(struct Map* m, struct Player* p, char dir) {
     case 'a': case 'A': nx--; break;
     case 'd': case 'D': nx++; break;
     case 'q': case 'Q':
-        if (p->under_hero == STAIRS_UP) {
-            return -1;
-        }
-        else {
-            printf("Выход домой работает только на лестнице вверх (U)!\n");
-            return 0;
-        }
+        if (p->under_hero == STAIRS_UP) return -1;
+        printf("Выход домой работает только на лестнице вверх (U)!\n");
+        return 0;
     default: return 0;
     }
 
+    // ЖЁСТКАЯ проверка границ ДО любого обращения к массиву
     if (nx < 0 || nx >= m->width || ny < 0 || ny >= m->height) {
         printf("За границей карты!\n");
         return 0;
@@ -179,7 +186,7 @@ int move_hero(struct Map* m, struct Player* p, char dir) {
 
     char target = m->grid[ny][nx];
 
-    // Первый шаг
+    // Возвращаем под героя то, что там было
     m->grid[p->y][p->x] = p->under_hero;
     m->grid[ny][nx] = HERO;
     p->x = nx;
@@ -221,4 +228,26 @@ int move_hero(struct Map* m, struct Player* p, char dir) {
     }
 
     return 1;
+}
+// Генерация сущностей для карты 
+void generate_entities_for_map(struct Map* m, int depth) {
+    if (!m->entities) {
+        m->entities = (struct EntityArray*)malloc(sizeof(struct EntityArray));
+    }
+    if (m->entities) {
+        // Если уже были сущности — освобождаем
+        if (m->entities->items) {
+            free_entities(m->entities);
+        }
+        generate_entities(m, m->entities, depth);
+    }
+}
+
+// Освобождение сущностей карты
+void free_map_entities(struct Map* m) {
+    if (m->entities) {
+        free_entities(m->entities);
+        free(m->entities);
+        m->entities = NULL;
+    }
 }

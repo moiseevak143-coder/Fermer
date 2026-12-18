@@ -2,6 +2,7 @@
 #define MAP_H
 
 #include "player.h"  // чтобы видеть struct Player
+struct EntityArray;
 
 // Константы для карты
 #define MAP_MIN_SIZE 5
@@ -14,6 +15,7 @@
 #define HERO '@'
 #define STAIRS_DOWN 'D'
 #define STAIRS_UP 'U'
+#define BASE_GOLD 10
 
 // Перечисления (enum), Биомы
 enum Biome {
@@ -38,6 +40,7 @@ struct Map {
     int height;
     int depth;              // счётчик этажей
     struct MapInfo info;    // информация о биоме
+    struct EntityArray* entities;   // массив сущностей на этаже
 };
 
 // Прототипы функций для карты
@@ -48,5 +51,7 @@ void generate_map(struct Map* m, struct Player* p);
 void print_map(struct Map* m);
 bool is_walkable(char cell);
 int move_hero(struct Map* m, struct Player* p, char dir);
+void generate_entities_for_map(struct Map* m, int depth);
+void free_map_entities(struct Map* m);
 
 #endif // MAP_H
