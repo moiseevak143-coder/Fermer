@@ -37,9 +37,9 @@ struct Player {
     int gold;
     int x, y;
     int inventory[INVENTORY_SIZE];
-
-    // Вариант 6: Картография
     int maps_drawn;    // сколько карт зарисовано за походы
+    int attack;     // базовая сила удара/добычи
+    int defense;    // защита
     char under_hero;
 };
 
