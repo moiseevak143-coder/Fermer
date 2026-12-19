@@ -7,6 +7,7 @@
 #include "player.h"
 #include "map.h"
 #include "utils.h"
+#include "save.h"
 
 void adventure_mode(struct Player* p, int* day, int* hour);
 
@@ -28,6 +29,7 @@ void adventure_mode(struct Player* p, int* day, int* hour) {
     generate_map(&m, p);
 
     int maps_drawn_this_floor = 0;
+    time_t floor_start = time(NULL);
     char last_event[128] = "Вы отправились в приключение!";
 
     printf("\n=== ПРИКЛЮЧЕНИЕ ===\n");
@@ -159,6 +161,18 @@ void adventure_mode(struct Player* p, int* day, int* hour) {
             p->stamina -= 5;
             if (p->stamina < 0) p->stamina = 0;
 
+            // Обновляем рекорд глубины
+            if (m.depth > p->stats.max_depth) {
+                p->stats.max_depth = m.depth;
+            }
+            // Замер времени этажа
+            time_t floor_end = time(NULL);
+            double elapsed = difftime(floor_end, floor_start);
+            if (p->stats.min_floor_time == 0 || elapsed < p->stats.min_floor_time) {
+                p->stats.min_floor_time = elapsed;
+            }
+            floor_start = time(NULL); // сброс таймера для нового этажа
+
             (*hour)++;
             if (*hour >= HOURS_PER_DAY) {
                 *hour -= HOURS_PER_DAY;
@@ -181,13 +195,22 @@ void adventure_mode(struct Player* p, int* day, int* hour) {
         }
     }
 }
-int main() {
+int main(int argc, char* argv[]) {
     SetConsoleOutputCP(65001);
     srand((unsigned)time(NULL));
 
     struct Player* player = NULL;
     int current_day = 1;
     int current_hour = 8;
+
+    // Автозагрузка из аргумента командной строки 
+    if (argc > 1) {
+        printf("Загружаем профиль из файла: %s\n", argv[1]);
+        // Попробуем загрузить текстовый, если не выйдет — бинарный
+        if (!load_player_text(&player, &current_day, &current_hour, argv[1])) {
+            load_player_bin(&player, &current_day, &current_hour, argv[1]);
+        }
+    }
 
     load_item_catalog();
 
@@ -202,21 +225,33 @@ int main() {
         printf("[6] Доска объявлений\n");
         printf("[7] Отправиться в приключение\n");
         printf("[8] Продать карты\n");
+        printf("[S] Сохранить персонажа\n");
+        printf("[L] Загрузить персонажа\n");
+        printf("[P] Показать статистику\n");
         printf("Выберите пункт меню: ");
 
-        int choice;
-        while (scanf("%d", &choice) != 1) {
-            clear_input_buffer();
-            printf("Ошибка ввода. Введите число: ");
-        }
+        char choice;
+        scanf(" %c", &choice);
         clear_input_buffer();
 
         switch (choice) {
-        case 0:
+        case '0':
+            if (player) {
+                printf("\n--- Итоговая статистика ---\n");
+                printf("Шагов: %d\n", player->stats.total_steps);
+                printf("Ресурсов добыто: %d\n", player->stats.resources_gathered);
+                printf("Аптечек собрано: %d\n", player->stats.heals_collected);
+                printf("Монстров побеждено: %d\n", player->stats.monsters_defeated);
+                printf("Макс. этаж: %d\n", player->stats.max_depth);
+                printf("Макс. нанесённый урон: %d\n", player->stats.max_damage_dealt);
+                printf("Макс. полученный урон: %d\n", player->stats.max_damage_taken);
+                printf("Рекорд скорости этажа: %.2f сек\n", player->stats.min_floor_time);
+                printf("Суммарное время в игре: %.2f сек\n", player->stats.total_play_time);
+            }
             if (player) destroy_player(player);
             printf("Выход из программы.\n");
             return 0;
-        case 1:
+        case '1':
             if (player) {
                 printf("Персонаж уже создан. Удалить и создать нового? (1 - да, 0 - нет): ");
                 int confirm;
@@ -235,7 +270,7 @@ int main() {
             }
             player = create_player();
             break;
-        case 2:
+        case '2':
             if (!player) {
                 printf("Персонаж ещё не создан!\n");
                 break;
@@ -252,7 +287,7 @@ int main() {
                 printf("  Слот %d: [%d] (%s)\n", i, player->inventory[i], get_item_name(player->inventory[i]));
             }
             break;
-        case 3: {
+        case '3': {
             printf("\n--- Время ---\n");
             printf("[1] Посмотреть на часы\n");
             printf("[2] Ждать (пропустить время)\n");
@@ -308,7 +343,7 @@ int main() {
             }
             break;
         }
-        case 4: {
+        case '4': {
             if (!player) {
                 printf("Персонаж не создан!\n");
                 break;
@@ -385,21 +420,21 @@ int main() {
             }
             break;
         }
-        case 5:
+        case '5':
             if (!player) { printf("Персонаж не создан!\n"); break; }
             save_diary(player, current_day, current_hour);
             break;
-        case 6:
+        case '6':
             if (!player) { printf("Персонаж не создан!\n"); break; }
             process_bulletin_board(current_day, player);
             break;
-        case 7:
+        case '7':
             adventure_mode(player, &current_day, &current_hour);
             break;
         default:
             printf("Неверный пункт меню.\n");
             break;
-        case 8:
+        case '8':
             if (!player) {
                 printf("Персонаж не создан!\n");
                 break;
@@ -424,6 +459,36 @@ int main() {
             else {
                 printf("Продажа отменена.\n");
             }
+            break;
+        case 'S': case 's':
+            if (!player) { printf("Персонаж не создан!\n"); break; }
+            save_player_text(player, current_day, current_hour, "save.txt");
+            save_player_bin(player, current_day, current_hour, "save.bin");
+            compare_save_sizes("save.txt", "save.bin");
+            break;
+
+        case 'L': case 'l':
+            if (load_player_text(&player, &current_day, &current_hour, "save.txt")) {
+                printf("Загрузка из save.txt успешна!\n");
+            }
+            else {
+                printf("Не удалось загрузить save.txt. Пробуем save.bin...\n");
+                load_player_bin(&player, &current_day, &current_hour, "save.bin");
+            }
+            break;
+
+        case 'P': case 'p':
+            if (!player) { printf("Персонаж не создан!\n"); break; }
+            printf("\n--- Статистика персонажа ---\n");
+            printf("Шагов пройдено: %d\n", player->stats.total_steps);
+            printf("Ресурсов добыто: %d\n", player->stats.resources_gathered);
+            printf("Аптечек собрано: %d\n", player->stats.heals_collected);
+            printf("Монстров побеждено: %d\n", player->stats.monsters_defeated);
+            printf("Макс. этаж: %d\n", player->stats.max_depth);
+            printf("Макс. нанесённый урон: %d\n", player->stats.max_damage_dealt);
+            printf("Макс. полученный урон: %d\n", player->stats.max_damage_taken);
+            printf("Рекорд скорости этажа: %.2f сек\n", player->stats.min_floor_time);
+            printf("Суммарное время в игре: %.2f сек\n", player->stats.total_play_time);
             break;
         }
     }
