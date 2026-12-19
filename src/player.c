@@ -27,6 +27,8 @@ struct Player* create_player(void) {
     p->maps_drawn = 0;
     p->attack = 5;
     p->defense = 2;
+    memset(&p->stats, 0, sizeof(struct Stats));
+    p->stats.min_floor_time = 0;
     p->under_hero = '.';
 
     for (int i = 0; i < INVENTORY_SIZE; i++) {

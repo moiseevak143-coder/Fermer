@@ -27,6 +27,19 @@ enum MenuOption {
     MENU_SELL_MAPS    // для варианта 6: продажа карт
 };
 
+// Структура статистики 
+struct Stats {
+    int total_steps;              // общее количество шагов в походах
+    int resources_gathered;       // добыто ресурсов (деревья, камни)
+    int heals_collected;          // собрано аптечек (+)
+    int monsters_defeated;        // побеждено монстров (M)
+    int max_depth;                // максимальный достигнутый этаж
+    int max_damage_dealt;         // максимальный нанесённый урон за удар
+    int max_damage_taken;         // максимальный полученный урон за удар
+    double min_floor_time;        // рекорд скорости этажа (в секундах, 0 = нет рекорда)
+    double total_play_time;       // суммарное реальное время в игре (секунды)
+};
+
 // Структура игрока
 struct Player {
     char name[MAX_NAME_LEN];
@@ -41,6 +54,7 @@ struct Player {
     int attack;     // базовая сила удара/добычи
     int defense;    // защита
     char under_hero;
+    struct Stats stats;
 };
 
 // Прототипы функций игрока
