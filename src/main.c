@@ -30,6 +30,7 @@ void adventure_mode(struct Player* p, int* day, int* hour) {
 
     int maps_drawn_this_floor = 0;
     time_t floor_start = time(NULL);
+    time_t adventure_start = time(NULL);
     char last_event[128] = "Вы отправились в приключение!";
 
     printf("\n=== ПРИКЛЮЧЕНИЕ ===\n");
@@ -132,6 +133,8 @@ void adventure_mode(struct Player* p, int* day, int* hour) {
             printf("Вы вышли домой!\n");
             free_map_entities(&m);
             free_map(m.grid, m.height);
+            time_t adventure_end = time(NULL);
+            p->stats.total_play_time += difftime(adventure_end, adventure_start);
             return;
         }
 
@@ -139,6 +142,7 @@ void adventure_mode(struct Player* p, int* day, int* hour) {
             int cost = (m.info.biome == BIOME_SWAMP) ? 2 : 1;
             p->stamina -= cost;
             if (p->stamina < 0) p->stamina = 0;
+            p->stats.total_steps++;
 
             // Обновляем зверьков после шага
             update_bunnies(&m, p, m.entities);
@@ -146,6 +150,8 @@ void adventure_mode(struct Player* p, int* day, int* hour) {
             if (p->stamina == 0 || *hour == 2) {
                 printf("Вы упали без сил! Спасатели доставили вас домой и забрали половину золота.\n");
                 p->gold /= 2;
+                time_t adventure_end = time(NULL);
+                p->stats.total_play_time += difftime(adventure_end, adventure_start);
                 free_map_entities(&m);
                 free_map(m.grid, m.height);
                 return;
@@ -190,6 +196,8 @@ void adventure_mode(struct Player* p, int* day, int* hour) {
                 p->gold /= 2;
                 free_map_entities(&m);
                 free_map(m.grid, m.height);
+                time_t adventure_end = time(NULL);
+                p->stats.total_play_time += difftime(adventure_end, adventure_start);
                 return;
             }
         }
