@@ -11,7 +11,6 @@
 void adventure_mode(struct Player* p, int* day, int* hour);
 
 void adventure_mode(struct Player* p, int* day, int* hour) {
-    // Допуск к походу
     if (!p) {
         printf("Персонаж не создан!\n");
         return;
@@ -28,37 +27,104 @@ void adventure_mode(struct Player* p, int* day, int* hour) {
     struct Map m;
     generate_map(&m, p);
 
-    int maps_drawn_this_floor = 0; // зарисована ли карта на этом этаже
+    int maps_drawn_this_floor = 0;
+    char last_event[128] = "Вы отправились в приключение!";
 
-    // HUD
     printf("\n=== ПРИКЛЮЧЕНИЕ ===\n");
-    printf("HP: %d/%d | Выносливость: %d/%d | Золото: %d | Этаж: %d | Время: %02d:00\n",
-        p->hp, p->max_hp, p->stamina, p->max_stamina, p->gold, m.depth, *hour);
-    print_map(&m);
 
-    char cmd;
     while (1) {
+        // RENDER (отрисовка)
+        printf("\nБиом: %s | Этаж: %d\n", m.info.name, m.depth);
+        print_map(&m);
+        printf("HP: %d/%d | Выносливость: %d/%d | Золото: %d | Этаж: %d | Время: %02d:00\n",
+            p->hp, p->max_hp, p->stamina, p->max_stamina, p->gold, m.depth, *hour);
+        printf("Последнее событие: %s\n", last_event);
         printf("Движение (W/A/S/D), M — зарисовать карту, Q — выйти (на U): ");
+
+        // INPUT (ввод)
+        char cmd;
         int c;
         while ((c = getchar()) != '\n' && c != EOF) {}
         if (scanf(" %c", &cmd) != 1) continue;
 
+        // Обработка M
         if (cmd == 'm' || cmd == 'M') {
             if (maps_drawn_this_floor) {
-                printf("Этаж уже зарисован!\n");
+                sprintf(last_event, "Этаж уже зарисован!");
             }
             else if (p->stamina < 5) {
-                printf("Не хватает выносливости для зарисовки (нужно 5)!\n");
+                sprintf(last_event, "Не хватает выносливости для зарисовки (нужно 5)!");
             }
             else {
                 p->stamina -= 5;
                 p->maps_drawn++;
                 maps_drawn_this_floor = 1;
-                printf("Вы зарисовали этаж! Карт в коллекции: %d\n", p->maps_drawn);
+                sprintf(last_event, "Вы зарисовали этаж! Карт в коллекции: %d", p->maps_drawn);
             }
             continue;
         }
 
+        // вычисляем целевую клетку
+        int nx = p->x;
+        int ny = p->y;
+        switch (cmd) {
+        case 'w': case 'W': ny--; break;
+        case 's': case 'S': ny++; break;
+        case 'a': case 'A': nx--; break;
+        case 'd': case 'D': nx++; break;
+        case 'q': case 'Q':
+            if (p->under_hero == STAIRS_UP) {
+                printf("Вы вышли домой!\n");
+                // Запись отчёта в дневник
+                FILE* f = fopen("diary.txt", "a");
+                if (f) {
+                    fprintf(f, "--- Отчёт о походе ---\n");
+                    fprintf(f, "День %d, этаж %d\n", *day, m.depth);
+                    fprintf(f, "Золото: %d, карт зарисовано: %d\n", p->gold, p->maps_drawn);
+                    fprintf(f, "\n");
+                    fclose(f);
+                }
+                free_map_entities(&m);
+                free_map(m.grid, m.height);
+                return;
+            }
+            else {
+                sprintf(last_event, "Выход домой работает только на лестнице вверх (U)!");
+                continue;
+            }
+        default:
+            sprintf(last_event, "Неизвестная команда.");
+            continue;
+        }
+
+        if (nx < 0 || nx >= m.width || ny < 0 || ny >= m.height) {
+            sprintf(last_event, "За границей карты!");
+            continue;
+        }
+
+        // Проверяем, есть ли сущность на целевой клетке
+        int ent_idx = find_entity_at(m.entities, nx, ny);
+        if (ent_idx != -1) {
+            // Взаимодействие вместо шага
+            p->stamina -= 2;
+            if (p->stamina < 0) p->stamina = 0;
+            handle_entity_interaction(&m, p, m.entities, ent_idx, last_event);
+
+            // Обновляем зверьков 
+            update_bunnies(&m, p, m.entities);
+
+            // Проверка обморока
+            if (p->hp <= 0 || p->stamina == 0 || *hour == 2) {
+                printf("Вы упали без сил! Спасатели доставили вас домой и забрали половину золота.\n");
+                p->gold /= 2;
+                free_map_entities(&m);
+                free_map(m.grid, m.height);
+                return;
+            }
+            continue;
+        }
+
+        // Если сущности нет — обычный шаг
         int res = move_hero(&m, p, cmd);
         if (res == -1) {
             printf("Вы вышли домой!\n");
@@ -68,19 +134,20 @@ void adventure_mode(struct Player* p, int* day, int* hour) {
         }
 
         if (res == 1) {
-            // Расход стамины: в Топи — 2, иначе 1
             int cost = (m.info.biome == BIOME_SWAMP) ? 2 : 1;
             p->stamina -= cost;
             if (p->stamina < 0) p->stamina = 0;
 
-            // Проверка обморока
+            // Обновляем зверьков после шага
+            update_bunnies(&m, p, m.entities);
+
             if (p->stamina == 0 || *hour == 2) {
                 printf("Вы упали без сил! Спасатели доставили вас домой и забрали половину золота.\n");
                 p->gold /= 2;
+                free_map_entities(&m);
                 free_map(m.grid, m.height);
                 return;
             }
-            print_map(&m);
         }
         else if (res == 2) {
             // Переход на новый этаж
@@ -89,39 +156,31 @@ void adventure_mode(struct Player* p, int* day, int* hour) {
             generate_map(&m, p);
             m.depth++;
 
-            // Расход стамины за этаж
             p->stamina -= 5;
             if (p->stamina < 0) p->stamina = 0;
 
-            // Время +1 час
             (*hour)++;
             if (*hour >= HOURS_PER_DAY) {
                 *hour -= HOURS_PER_DAY;
                 (*day)++;
             }
 
-            // Награда золотом
             int reward = BASE_GOLD * m.depth * m.info.gold_multiplier;
             p->gold += reward;
-            printf("Вы спустились на этаж %d! Награда: %d золота.\n", m.depth, reward);
+            sprintf(last_event, "Вы спустились на этаж %d! Награда: %d золота.", m.depth, reward);
 
-            maps_drawn_this_floor = 0; // на новом этаже можно зарисовать снова
+            maps_drawn_this_floor = 0;
 
             if (p->stamina == 0 || *hour == 2) {
                 printf("Вы упали без сил! Спасатели доставили вас домой и забрали половину золота.\n");
                 p->gold /= 2;
+                free_map_entities(&m);
                 free_map(m.grid, m.height);
                 return;
             }
-            print_map(&m);
         }
-
-        // HUD после каждого шага
-        printf("HP: %d/%d | Выносливость: %d/%d | Золото: %d | Этаж: %d | Время: %02d:00\n",
-            p->hp, p->max_hp, p->stamina, p->max_stamina, p->gold, m.depth, *hour);
     }
 }
-
 int main() {
     SetConsoleOutputCP(65001);
     srand((unsigned)time(NULL));
