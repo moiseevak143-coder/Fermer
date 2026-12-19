@@ -167,6 +167,7 @@ bool handle_entity_interaction(struct Map* m, struct Player* p, struct EntityArr
             else {
                 p->inventory[slot] = e->drop_item_id;
                 sprintf(last_event, "Вы разрушили объект и получили: %s!", get_item_name(e->drop_item_id));
+                p->stats.resources_gathered++;
             }
         }
         return true;
@@ -175,6 +176,7 @@ bool handle_entity_interaction(struct Map* m, struct Player* p, struct EntityArr
     if (e->type == ENT_HEAL) {
         p->hp = p->max_hp;
         p->stamina = p->max_stamina;
+        p->stats.heals_collected++;
         e->is_alive = 0;
         m->grid[e->y][e->x] = FLOOR;
         sprintf(last_event, "Вы восстановили HP и выносливость!");
@@ -186,10 +188,14 @@ bool handle_entity_interaction(struct Map* m, struct Player* p, struct EntityArr
         int dmg_to_monster = p->attack - (e->max_hp / 2);
         if (dmg_to_monster < 1) dmg_to_monster = 1;
         e->hp -= dmg_to_monster;
+        if (dmg_to_monster > p->stats.max_damage_dealt) {
+            p->stats.max_damage_dealt = dmg_to_monster;
+        }
         sprintf(last_event, "Вы нанесли монстру %d урона (HP монстра: %d)", dmg_to_monster, e->hp);
 
         if (e->hp <= 0) {
             e->is_alive = 0;
+            p->stats.monsters_defeated++;
             m->grid[e->y][e->x] = FLOOR;
             p->gold += 10 * e->max_hp / ENTITY_MONSTER_HP;
             sprintf(last_event, "Монстр побеждён! Получено золото.");
@@ -200,6 +206,9 @@ bool handle_entity_interaction(struct Map* m, struct Player* p, struct EntityArr
         int dmg_to_player = e->attack - (p->defense / 2);
         if (dmg_to_player < 1) dmg_to_player = 1;
         p->hp -= dmg_to_player;
+        if (dmg_to_player > p->stats.max_damage_taken) {
+            p->stats.max_damage_taken = dmg_to_player;
+        }
         sprintf(last_event, "Монстр ударил вас на %d урона (ваше HP: %d)", dmg_to_player, p->hp);
         return true;
     }
